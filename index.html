@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dreamy Room — 87 Levels Art &amp; Asset Viewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <span class="brand-badge">DREAMY ROOM</span>
+      <h1>87 Levels Art &amp; Asset Viewer</h1>
+    </div>
+    <div class="level-picker">
+      <button class="lv-nav-btn" id="btnPrevLv" title="Level trước (←)">‹</button>
+      <span class="level-picker-label" id="headerCurrentLv">Đang tải...</span>
+      <button class="lv-nav-btn" id="btnNextLv" title="Level tiếp (→)">›</button>
+    </div>
+    <div class="header-hint">Chọn phòng ở cột trái • Ấn vào asset ở cột phải để tải file PNG gốc</div>
+  </div>
+</header>
+
+<main class="workspace">
+  <aside class="level-sidebar">
+    <div class="level-sidebar-head">
+      <div class="level-sidebar-title">
+        <h3>Danh sách phòng</h3>
+        <span class="level-sidebar-count" id="levelListCount">87 phòng</span>
+      </div>
+      <input class="level-search" id="levelSearch" type="text" placeholder="Tìm level, tên phòng...">
+    </div>
+    <div class="level-list" id="levelList"></div>
+  </aside>
+  <section class="stage-card">
+    <div class="stage-head">
+      <div class="stage-title">
+        <h2 id="stageTitle">Đang tải...</h2>
+        <div class="stage-meta" id="stageMeta"></div>
+      </div>
+      <div class="stage-actions">
+        <button class="btn" id="btnDlEmpty">⬇ Tải ảnh Trước</button>
+        <button class="btn" id="btnDlFull">⬇ Tải ảnh Sau</button>
+      </div>
+    </div>
+    <div class="compare-grid">
+      <div class="preview-box">
+        <div class="preview-label">
+          <span>Trước — Phòng trống</span>
+          <span class="pill">Room Base</span>
+        </div>
+        <div class="preview-img-wrap" id="wrapEmpty">
+          <img id="imgEmpty" alt="Phòng trống">
+        </div>
+      </div>
+      <div class="preview-box">
+        <div class="preview-label">
+          <span>Sau — Hoàn chỉnh</span>
+          <span class="pill">Full Level Data</span>
+        </div>
+        <div class="preview-img-wrap" id="wrapFull">
+          <img id="imgFull" alt="Phòng hoàn chỉnh">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="asset-panel">
+    <div class="asset-head">
+      <div class="asset-head-row">
+        <h3>Asset trong phòng</h3>
+        <div class="asset-head-right">
+          <span class="asset-count" id="assetCount">0 asset</span>
+          <button class="btn-zip" id="btnDlZip" title="Tải toàn bộ asset PNG gốc của level hiện tại thành 1 file ZIP">⬇ Tải tất cả (.zip)</button>
+        </div>
+      </div>
+      <div class="asset-controls">
+        <input class="search-input" id="searchInput" type="text" placeholder="Tìm tên asset...">
+        <select class="sort-select" id="sortSelect" title="Sắp xếp">
+          <option value="order">Theo layer</option>
+          <option value="name">Tên A → Z</option>
+          <option value="size">Kích thước lớn → nhỏ</option>
+        </select>
+      </div>
+      <div class="cat-row">
+        <span class="cat-label">Category:</span>
+        <select class="cat-select" id="catSelect" aria-label="Chọn danh mục asset"></select>
+      </div>
+    </div>
+    <div class="asset-scroll" id="assetScroll">
+      <div class="asset-loading">Đang tải danh sách asset...</div>
+    </div>
+  </aside>
+</main>
+
+<div class="lightbox" id="lightbox">
+  <img id="lightboxImg" alt="">
+  <div class="lightbox-caption" id="lightboxCaption"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
