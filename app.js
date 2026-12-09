@@ -1,11 +1,37 @@
-const CAT_ORDER = [
-  'BG', 'Windows & Doors', 'Furniture', 'Books & Stationery', 'Plants & Nature',
-  'Textiles & Rugs', 'Lighting', 'Wall Art & Decor', 'Food & Kitchen',
-  'Electronics & Music', 'Toys & Characters', 'Fashion & Bath', 'Other Props'
-];
+const GAMES = {
+  dreamy: {
+    key: 'dreamy',
+    name: 'Dreamy Room',
+    shortName: 'Dreamy',
+    indexUrl: 'data/levels.json',
+    labelEmpty: 'Trước — Phòng trống',
+    pillEmpty: 'Room Base',
+    labelFull: 'Sau — Hoàn chỉnh',
+    pillFull: 'Full Level Data',
+    defaultCatOrder: [
+      'BG', 'Windows & Doors', 'Furniture', 'Books & Stationery', 'Plants & Nature',
+      'Textiles & Rugs', 'Lighting', 'Wall Art & Decor', 'Food & Kitchen',
+      'Electronics & Music', 'Toys & Characters', 'Fashion & Bath', 'Other Props'
+    ]
+  },
+  tidy: {
+    key: 'tidy',
+    name: 'Tidy Room',
+    shortName: 'Tidy',
+    indexUrl: 'data/tidy/levels.json',
+    labelEmpty: 'Trước — Phòng trống (Sạch)',
+    pillEmpty: 'Room BG',
+    labelFull: 'Sau — Đầy đủ đồ (In-Game)',
+    pillFull: 'Full Level Data',
+    defaultCatOrder: ['BG']
+  }
+};
+
+let currentGameKey = 'dreamy';
+const gameLevelsCache = new Map();
+const levelDetailCache = new Map();
 
 let LEVELS = [];
-const levelDetailCache = new Map();
 let currentIdx = 0;
 let currentDetail = null;
 let currentCat = 'all';
@@ -15,6 +41,8 @@ let toastTimer = null;
 let loadSeq = 0;
 let levelCards = [];
 
+const pageTitle = document.getElementById('pageTitle');
+const gameTabs = Array.from(document.querySelectorAll('.game-tab'));
 const levelList = document.getElementById('levelList');
 const levelListCount = document.getElementById('levelListCount');
 const levelSearch = document.getElementById('levelSearch');
@@ -23,6 +51,10 @@ const btnPrevLv = document.getElementById('btnPrevLv');
 const btnNextLv = document.getElementById('btnNextLv');
 const stageTitle = document.getElementById('stageTitle');
 const stageMeta = document.getElementById('stageMeta');
+const labelEmpty = document.getElementById('labelEmpty');
+const pillEmpty = document.getElementById('pillEmpty');
+const labelFull = document.getElementById('labelFull');
+const pillFull = document.getElementById('pillFull');
 const imgEmpty = document.getElementById('imgEmpty');
 const imgFull = document.getElementById('imgFull');
 const assetCount = document.getElementById('assetCount');
@@ -41,6 +73,10 @@ function showToast(msg) {
   toast.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+}
+
+function safeFileSlug(s) {
+  return String(s || 'cat').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '') || 'cat';
 }
 
 async function downloadFileUrl(url, filename) {
@@ -154,12 +190,10 @@ function buildZipBlob(files) {
   return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/zip' });
 }
 
-btnDlZip.addEventListener('click', async () => {
-  if (!currentDetail) return;
-  const lv = currentDetail;
-  const assets = lv.assets;
-  const origText = btnDlZip.textContent;
-  btnDlZip.disabled = true;
+async function downloadAssetsAsZip(assets, zipName, triggerBtn) {
+  if (!assets || !assets.length) return;
+  const origText = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) triggerBtn.disabled = true;
   try {
     const files = new Array(assets.length);
     let done = 0;
@@ -175,7 +209,7 @@ btnDlZip.addEventListener('click', async () => {
         const buf = await res.arrayBuffer();
         files[i] = { name: a.filename, bytes: new Uint8Array(buf) };
         done++;
-        btnDlZip.textContent = `Đang nén ${done}/${assets.length}...`;
+        if (triggerBtn) triggerBtn.textContent = `${done}/${assets.length}...`;
       }
     }
 
@@ -184,7 +218,6 @@ btnDlZip.addEventListener('click', async () => {
 
     const blob = buildZipBlob(files);
     const url = URL.createObjectURL(blob);
-    const zipName = `Level${lv.lv}_id${lv.id}_Assets.zip`;
     const a = document.createElement('a');
     a.href = url;
     a.download = zipName;
@@ -197,12 +230,48 @@ btnDlZip.addEventListener('click', async () => {
     showToast('Lỗi khi tạo file ZIP, thử lại sau.');
     console.error(err);
   } finally {
-    btnDlZip.textContent = origText;
-    btnDlZip.disabled = false;
+    if (triggerBtn) {
+      triggerBtn.textContent = origText;
+      triggerBtn.disabled = false;
+    }
   }
+}
+
+btnDlZip.addEventListener('click', () => {
+  if (!currentDetail) return;
+  const g = GAMES[currentGameKey];
+  const lv = currentDetail;
+  const zipName = `${g.shortName}_Level${lv.lv}_${safeFileSlug(lv.id)}_Assets.zip`;
+  downloadAssetsAsZip(lv.assets, zipName, btnDlZip);
 });
 
-function initLevelSidebar() {
+function getCategoryOrder() {
+  if (currentDetail && Array.isArray(currentDetail.catOrder) && currentDetail.catOrder.length) {
+    const set = new Set(currentDetail.catOrder);
+    const extra = [];
+    currentDetail.assets.forEach(a => {
+      if (!set.has(a.grp)) {
+        set.add(a.grp);
+        extra.push(a.grp);
+      }
+    });
+    return [...currentDetail.catOrder, ...extra];
+  }
+  const base = GAMES[currentGameKey].defaultCatOrder;
+  const set = new Set(base);
+  const extra = [];
+  if (currentDetail) {
+    currentDetail.assets.forEach(a => {
+      if (!set.has(a.grp)) {
+        set.add(a.grp);
+        extra.push(a.grp);
+      }
+    });
+  }
+  return [...base, ...extra];
+}
+
+function renderLevelSidebar() {
   levelList.innerHTML = '';
   levelCards = [];
   LEVELS.forEach((lv, idx) => {
@@ -226,25 +295,8 @@ function initLevelSidebar() {
     levelCards.push(card);
   });
 
+  levelSearch.value = '';
   levelListCount.textContent = `${LEVELS.length} phòng`;
-
-  levelSearch.addEventListener('input', e => {
-    const q = e.target.value.trim().toLowerCase();
-    let shown = 0;
-    levelCards.forEach(c => {
-      const match = !q || c.dataset.search.includes(q);
-      c.style.display = match ? '' : 'none';
-      if (match) shown++;
-    });
-    levelListCount.textContent = `${shown} / ${LEVELS.length} phòng`;
-  });
-
-  btnPrevLv.addEventListener('click', () => {
-    if (currentIdx > 0) selectLevel(currentIdx - 1);
-  });
-  btnNextLv.addEventListener('click', () => {
-    if (currentIdx < LEVELS.length - 1) selectLevel(currentIdx + 1);
-  });
 }
 
 function sortAssets(list) {
@@ -270,7 +322,7 @@ function renderCatSelect() {
   allOpt.textContent = `All Categories (${currentDetail.assets.length})`;
   catSelect.appendChild(allOpt);
 
-  CAT_ORDER.forEach(grp => {
+  getCategoryOrder().forEach(grp => {
     if (!counts[grp]) return;
     const opt = document.createElement('option');
     opt.value = grp;
@@ -287,10 +339,11 @@ function createAssetCard(asset) {
   card.title = `Ấn để tải ${asset.filename} (${asset.w}×${asset.h} px)`;
   const tagCls = asset.grp === 'BG' ? 'tag-room' : 'tag-item';
   const tagHtml = `<span class="${tagCls}">${asset.grp}</span>`;
+  const extLabel = asset.ext || 'PNG';
   card.innerHTML = `
     <div class="asset-thumb">
       <img src="${asset.url}" alt="${asset.name}" loading="lazy" decoding="async">
-      <span class="dl-badge">⬇ PNG</span>
+      <span class="dl-badge">⬇ ${extLabel}</span>
     </div>
     <div class="asset-info">
       <div class="asset-name">${asset.name}</div>
@@ -299,6 +352,41 @@ function createAssetCard(asset) {
   `;
   card.addEventListener('click', () => downloadFileUrl(asset.url, asset.filename));
   return card;
+}
+
+function createCategoryHeader(grp, list) {
+  const h = document.createElement('div');
+  h.className = 'asset-group-title';
+
+  const left = document.createElement('span');
+  left.className = 'asset-group-name';
+  left.textContent = grp;
+
+  const right = document.createElement('div');
+  right.className = 'asset-group-actions';
+
+  const cnt = document.createElement('span');
+  cnt.className = 'asset-group-count';
+  cnt.textContent = `${list.length}`;
+
+  const zipBtn = document.createElement('button');
+  zipBtn.type = 'button';
+  zipBtn.className = 'btn-cat-zip';
+  zipBtn.title = `Tải ${list.length} asset của danh mục ${grp} thành file ZIP`;
+  zipBtn.textContent = '⬇ ZIP';
+  zipBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const g = GAMES[currentGameKey];
+    const lv = currentDetail;
+    const zipName = `${g.shortName}_Level${lv.lv}_${safeFileSlug(grp)}_Assets.zip`;
+    downloadAssetsAsZip(list, zipName, zipBtn);
+  });
+
+  right.appendChild(cnt);
+  right.appendChild(zipBtn);
+  h.appendChild(left);
+  h.appendChild(right);
+  return h;
 }
 
 function renderAssets() {
@@ -319,34 +407,34 @@ function renderAssets() {
   }
 
   if (currentCat === 'all') {
-    CAT_ORDER.forEach(grp => {
+    getCategoryOrder().forEach(grp => {
       const list = sortAssets(filtered.filter(a => a.grp === grp));
       if (!list.length) return;
-      const h = document.createElement('div');
-      h.className = 'asset-group-title';
-      h.innerHTML = `<span>${grp}</span><span>${list.length}</span>`;
-      assetScroll.appendChild(h);
+      assetScroll.appendChild(createCategoryHeader(grp, list));
       const g = document.createElement('div');
       g.className = 'asset-grid';
       list.forEach(a => g.appendChild(createAssetCard(a)));
       assetScroll.appendChild(g);
     });
   } else {
+    const list = sortAssets(filtered);
+    assetScroll.appendChild(createCategoryHeader(currentCat, list));
     const g = document.createElement('div');
     g.className = 'asset-grid';
-    sortAssets(filtered).forEach(a => g.appendChild(createAssetCard(a)));
+    list.forEach(a => g.appendChild(createAssetCard(a)));
     assetScroll.appendChild(g);
   }
 }
 
-async function fetchLevelDetail(lvSummary) {
-  if (levelDetailCache.has(lvSummary.lv)) {
-    return levelDetailCache.get(lvSummary.lv);
+async function fetchLevelDetail(gameKey, lvSummary) {
+  const cacheKey = `${gameKey}:${lvSummary.lv}`;
+  if (levelDetailCache.has(cacheKey)) {
+    return levelDetailCache.get(cacheKey);
   }
   const res = await fetch(lvSummary.dataFile);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  levelDetailCache.set(lvSummary.lv, data);
+  levelDetailCache.set(cacheKey, data);
   return data;
 }
 
@@ -355,10 +443,11 @@ async function selectLevel(idx, updateHash = true) {
   currentIdx = idx;
   currentCat = 'all';
   const lv = LEVELS[idx];
+  const g = GAMES[currentGameKey];
   if (!lv) return;
 
   if (updateHash) {
-    history.replaceState(null, '', `#lv=${lv.lv}`);
+    history.replaceState(null, '', `#game=${currentGameKey}&lv=${lv.lv}`);
   }
 
   headerCurrentLv.textContent = `Level ${lv.lv} — ${lv.title}`;
@@ -370,17 +459,22 @@ async function selectLevel(idx, updateHash = true) {
   }
 
   stageTitle.textContent = `Level ${lv.lv} — ${lv.title}`;
-  stageMeta.textContent = `Scene gốc: Level${lv.id}.unity • Kích thước render: ${lv.w}×${lv.h} px • ${lv.assetCount} asset PNG gốc`;
+  if (currentGameKey === 'tidy') {
+    stageMeta.textContent = `Tidy Room • BG: ${lv.id} • Kích thước: ${lv.w}×${lv.h} px • ${lv.assetCount} asset`;
+  } else {
+    stageMeta.textContent = `Scene gốc: Level${lv.id}.unity • Kích thước render: ${lv.w}×${lv.h} px • ${lv.assetCount} asset PNG gốc`;
+  }
   imgEmpty.src = lv.empty;
   imgFull.src = lv.full;
   assetScroll.scrollTop = 0;
 
-  if (!levelDetailCache.has(lv.lv)) {
+  const cacheKey = `${currentGameKey}:${lv.lv}`;
+  if (!levelDetailCache.has(cacheKey)) {
     assetScroll.innerHTML = '<div class="asset-loading">Đang tải danh sách asset...</div>';
   }
 
   try {
-    const detail = await fetchLevelDetail(lv);
+    const detail = await fetchLevelDetail(currentGameKey, lv);
     if (seq !== loadSeq) return;
     currentDetail = detail;
     renderCatSelect();
@@ -392,27 +486,103 @@ async function selectLevel(idx, updateHash = true) {
   }
 }
 
+async function switchGame(gameKey, targetLvNum = null, updateHash = true) {
+  if (!GAMES[gameKey]) gameKey = 'dreamy';
+  currentGameKey = gameKey;
+  const g = GAMES[gameKey];
+
+  gameTabs.forEach(btn => {
+    const active = btn.dataset.game === gameKey;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+
+  labelEmpty.textContent = g.labelEmpty;
+  pillEmpty.textContent = g.pillEmpty;
+  labelFull.textContent = g.labelFull;
+  pillFull.textContent = g.pillFull;
+  searchQuery = '';
+  searchInput.value = '';
+  currentCat = 'all';
+  currentDetail = null;
+
+  assetScroll.innerHTML = '<div class="asset-loading">Đang tải danh sách phòng...</div>';
+
+  try {
+    if (!gameLevelsCache.has(gameKey)) {
+      const res = await fetch(g.indexUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const list = await res.json();
+      gameLevelsCache.set(gameKey, list);
+    }
+    LEVELS = gameLevelsCache.get(gameKey);
+    pageTitle.textContent = `${g.name} — ${LEVELS.length} Levels Art & Asset Viewer`;
+    document.title = `${g.name} — ${LEVELS.length} Levels Art & Asset Viewer`;
+    renderLevelSidebar();
+
+    let startIdx = 0;
+    if (targetLvNum != null) {
+      const found = LEVELS.findIndex(x => x.lv === targetLvNum);
+      if (found >= 0) startIdx = found;
+    }
+    await selectLevel(startIdx, updateHash);
+  } catch (err) {
+    stageTitle.textContent = 'Không tải được dữ liệu';
+    assetScroll.innerHTML = `<div class="asset-loading">Lỗi tải ${g.indexUrl}. Hãy mở trang qua HTTP / GitHub Pages.</div>`;
+    console.error(err);
+  }
+}
+
+gameTabs.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const nextGame = btn.dataset.game;
+    if (nextGame !== currentGameKey) {
+      switchGame(nextGame, null, true);
+    }
+  });
+});
+
+levelSearch.addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  let shown = 0;
+  levelCards.forEach(c => {
+    const match = !q || c.dataset.search.includes(q);
+    c.style.display = match ? '' : 'none';
+    if (match) shown++;
+  });
+  levelListCount.textContent = `${shown} / ${LEVELS.length} phòng`;
+});
+
+btnPrevLv.addEventListener('click', () => {
+  if (currentIdx > 0) selectLevel(currentIdx - 1);
+});
+btnNextLv.addEventListener('click', () => {
+  if (currentIdx < LEVELS.length - 1) selectLevel(currentIdx + 1);
+});
+
 document.getElementById('btnDlEmpty').addEventListener('click', () => {
   const lv = LEVELS[currentIdx];
-  if (lv) downloadFileUrl(lv.empty, `Level${lv.lv}_id${lv.id}_Truoc_PhongTrong.webp`);
+  const g = GAMES[currentGameKey];
+  if (lv) downloadFileUrl(lv.empty, `${g.shortName}_Level${lv.lv}_${safeFileSlug(lv.id)}_Truoc.webp`);
 });
 document.getElementById('btnDlFull').addEventListener('click', () => {
   const lv = LEVELS[currentIdx];
-  if (lv) downloadFileUrl(lv.full, `Level${lv.lv}_id${lv.id}_Sau_HoanChinh.webp`);
+  const g = GAMES[currentGameKey];
+  if (lv) downloadFileUrl(lv.full, `${g.shortName}_Level${lv.lv}_${safeFileSlug(lv.id)}_Sau.webp`);
 });
 
 document.getElementById('wrapEmpty').addEventListener('click', () => {
   const lv = LEVELS[currentIdx];
   if (!lv) return;
   lightboxImg.src = lv.empty;
-  lightboxCaption.textContent = `Level ${lv.lv} (${lv.title}) — Trước (Phòng trống)`;
+  lightboxCaption.textContent = `Level ${lv.lv} (${lv.title}) — ${GAMES[currentGameKey].labelEmpty}`;
   lightbox.classList.add('open');
 });
 document.getElementById('wrapFull').addEventListener('click', () => {
   const lv = LEVELS[currentIdx];
   if (!lv) return;
   lightboxImg.src = lv.full;
-  lightboxCaption.textContent = `Level ${lv.lv} (${lv.title}) — Sau (Hoàn chỉnh)`;
+  lightboxCaption.textContent = `Level ${lv.lv} (${lv.title}) — ${GAMES[currentGameKey].labelFull}`;
   lightbox.classList.add('open');
 });
 lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
@@ -438,26 +608,16 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' && currentIdx > 0) selectLevel(currentIdx - 1);
 });
 
-async function bootstrap() {
-  try {
-    const res = await fetch('data/levels.json');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    LEVELS = await res.json();
-    initLevelSidebar();
-
-    let startIdx = 0;
-    const m = location.hash.match(/lv=(\d+)/);
-    if (m) {
-      const targetLv = Number(m[1]);
-      const found = LEVELS.findIndex(x => x.lv === targetLv);
-      if (found >= 0) startIdx = found;
-    }
-    await selectLevel(startIdx, false);
-  } catch (err) {
-    stageTitle.textContent = 'Không tải được dữ liệu';
-    assetScroll.innerHTML = '<div class="asset-loading">Lỗi tải data/levels.json. Hãy mở trang qua HTTP / GitHub Pages.</div>';
-    console.error(err);
-  }
+function parseHash() {
+  const raw = location.hash.replace(/^#/, '');
+  const params = new URLSearchParams(raw);
+  const game = params.get('game');
+  const lv = params.get('lv');
+  return {
+    game: (game && GAMES[game]) ? game : 'dreamy',
+    lv: lv ? Number(lv) : null
+  };
 }
 
-bootstrap();
+const initParams = parseHash();
+switchGame(initParams.game, initParams.lv, false);
