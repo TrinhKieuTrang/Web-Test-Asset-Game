@@ -18,7 +18,7 @@ const GAMES = {
     key: 'tidy',
     name: 'Tidy Room',
     shortName: 'Tidy',
-    indexUrl: 'data/tidy/levels.json',
+    indexUrl: 'data/tidy/levels.json?v=20261209-3',
     labelEmpty: 'Trước — Phòng trống (Sạch)',
     pillEmpty: 'Room BG',
     labelFull: 'Sau — Đầy đủ đồ (In-Game)',
