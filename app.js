@@ -24,6 +24,17 @@ const GAMES = {
     labelFull: 'Sau — Đầy đủ đồ (In-Game)',
     pillFull: 'Full Level Data',
     defaultCatOrder: ['BG']
+  },
+  tidycash: {
+    key: 'tidycash',
+    name: 'Tidy Room Cash!',
+    shortName: 'TidyCash',
+    indexUrl: 'data/tidycash/levels.json?v=20261211-1',
+    labelEmpty: 'Trước — Phòng trống (Sạch)',
+    pillEmpty: 'Room BG',
+    labelFull: 'Sau — Đầy đủ đồ (In-Game)',
+    pillFull: 'Full Level Data',
+    defaultCatOrder: ['BG']
   }
 };
 
@@ -459,8 +470,8 @@ async function selectLevel(idx, updateHash = true) {
   }
 
   stageTitle.textContent = `Level ${lv.lv} — ${lv.title}`;
-  if (currentGameKey === 'tidy') {
-    stageMeta.textContent = `Tidy Room • BG: ${lv.id} • Kích thước: ${lv.w}×${lv.h} px • ${lv.assetCount} asset`;
+  if (currentGameKey === 'tidy' || currentGameKey === 'tidycash') {
+    stageMeta.textContent = `${g.name} • BG: ${lv.id} • Kích thước: ${lv.w}×${lv.h} px • ${lv.assetCount} asset`;
   } else {
     stageMeta.textContent = `Scene gốc: Level${lv.id}.unity • Kích thước render: ${lv.w}×${lv.h} px • ${lv.assetCount} asset PNG gốc`;
   }
